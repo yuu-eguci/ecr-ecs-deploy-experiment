@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Deploy workflow is manual only
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Check aws.yml triggers
+      run: tests/deploy-workflow-is-manual.sh
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: hadolint
+      run: |
+        for f in Dockerfile Dockerfile.dev; do
+          docker run --rm -i hadolint/hadolint:v2.15.1 < "$f"
+        done
+
+    - name: actionlint
+      run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12 -no-color
+
+    - name: shellcheck
+      run: shellcheck tests/*.sh
+
+  smoke:
+    name: Docker smoke test (local only, no push)
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Build and serve locally
+      run: tests/smoke-test.sh
